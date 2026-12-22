@@ -1,0 +1,6 @@
+{
+  "name": "Yasemin BALTA Portalı",
+  "description": "Haftalık ödev ve devamsızlık takibi, söz hakkı seçici, ders planları, oyun alanı ve kaynak paylaşımını tek çatı altında sunan modern öğretmen portalı.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

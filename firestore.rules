@@ -1,0 +1,367 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared helper primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'yaseminbalta2016@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidUrl(val) {
+      return val is string && val.size() <= 500 && val.matches('^https?://.+');
+    }
+
+    function isValidOptionalUrl(val) {
+      return val is string && val.size() <= 500 && (val == '' || val.matches('^https?://.+'));
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Entity validation blueprints
+    function isValidPortalSettings(data) {
+      return data.keys().hasAll(['hideSurnames', 'seeded', 'welcomeNote', 'updatedAt', 'updatedBy']) &&
+        data.keys().hasOnly(['hideSurnames', 'seeded', 'welcomeNote', 'updatedAt', 'updatedBy']) &&
+        data.hideSurnames is bool &&
+        data.seeded is bool &&
+        isStringBounded(data.welcomeNote, 0, 400) &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time &&
+        isStringBounded(data.updatedBy, 1, 128) &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'firstName', 'surnameInitial', 'orderIndex', 'inWeeklyTracker',
+          'handRaised', 'pickedInRound', 'pickCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'firstName', 'surnameInitial', 'orderIndex', 'inWeeklyTracker',
+          'handRaised', 'pickedInRound', 'pickCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isStringBounded(data.firstName, 1, 60) &&
+        isStringBounded(data.surnameInitial, 0, 4) &&
+        data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 10000 &&
+        data.inWeeklyTracker is bool &&
+        data.handRaised is bool &&
+        data.pickedInRound is bool &&
+        data.pickCount is number && data.pickCount >= 0 && data.pickCount <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidStudentPrivate(data) {
+      return data.keys().hasAll(['lastName', 'teacherNote', 'updatedAt']) &&
+        data.keys().hasOnly(['lastName', 'teacherNote', 'updatedAt']) &&
+        isStringBounded(data.lastName, 0, 60) &&
+        isStringBounded(data.teacherNote, 0, 500) &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidHomework(data) {
+      return data.keys().hasAll([
+          'weekKey', 'title', 'subject', 'dueDate', 'description',
+          'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'weekKey', 'title', 'subject', 'dueDate', 'description',
+          'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidDateKey(data.weekKey) &&
+        isStringBounded(data.title, 1, 140) &&
+        isStringBounded(data.subject, 1, 60) &&
+        isValidDateKey(data.dueDate) &&
+        isStringBounded(data.description, 0, 600) &&
+        isStringBounded(data.authorId, 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidHomeworkCheck(data) {
+      return data.keys().hasAll(['homeworkId', 'studentId', 'weekKey', 'status', 'updatedAt']) &&
+        data.keys().hasOnly(['homeworkId', 'studentId', 'weekKey', 'status', 'updatedAt']) &&
+        isValidId(data.homeworkId) &&
+        isValidId(data.studentId) &&
+        isValidDateKey(data.weekKey) &&
+        data.status in ['done', 'missing', 'pending', 'excused'] &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['studentId', 'weekKey', 'dateKey', 'status', 'updatedAt']) &&
+        data.keys().hasOnly(['studentId', 'weekKey', 'dateKey', 'status', 'updatedAt']) &&
+        isValidId(data.studentId) &&
+        isValidDateKey(data.weekKey) &&
+        isValidDateKey(data.dateKey) &&
+        data.status in ['present', 'absent', 'late', 'excused'] &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidGame(data) {
+      return data.keys().hasAll([
+          'name', 'url', 'category', 'orderIndex', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'url', 'category', 'orderIndex', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        isStringBounded(data.name, 1, 80) &&
+        isValidUrl(data.url) &&
+        isStringBounded(data.category, 0, 40) &&
+        data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 10000 &&
+        isStringBounded(data.authorId, 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidLessonPlan(data) {
+      return data.keys().hasAll([
+          'weekKey', 'dayIndex', 'timeSlot', 'subject', 'topic',
+          'materials', 'notes', 'resourceUrl', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'weekKey', 'dayIndex', 'timeSlot', 'subject', 'topic',
+          'materials', 'notes', 'resourceUrl', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidDateKey(data.weekKey) &&
+        data.dayIndex is number && data.dayIndex >= 0 && data.dayIndex <= 4 &&
+        isStringBounded(data.timeSlot, 0, 40) &&
+        isStringBounded(data.subject, 1, 60) &&
+        isStringBounded(data.topic, 1, 200) &&
+        isStringBounded(data.materials, 0, 300) &&
+        isStringBounded(data.notes, 0, 600) &&
+        isValidOptionalUrl(data.resourceUrl) &&
+        isStringBounded(data.authorId, 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidResource(data) {
+      return data.keys().hasAll([
+          'kind', 'title', 'content', 'url', 'pinned', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'kind', 'title', 'content', 'url', 'pinned', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.kind in ['duyuru', 'not', 'kaynak'] &&
+        isStringBounded(data.title, 1, 140) &&
+        isStringBounded(data.content, 0, 2000) &&
+        isValidOptionalUrl(data.url) &&
+        data.pinned is bool &&
+        isStringBounded(data.authorId, 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    // 1. Portal settings (public read, admin write)
+    match /portalMeta/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(docId) && isValidPortalSettings(incoming());
+      allow update: if isValidPortalSettings(incoming()) &&
+        isAdmin() &&
+        isValidId(docId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'hideSurnames', 'seeded', 'welcomeNote', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if false;
+    }
+
+    // 2. Public student roster (first name & masked initial only; NO PII)
+    match /students/{studentId} {
+      allow get: if isValidId(studentId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isAdmin() &&
+        isValidId(studentId) &&
+        isValidStudent(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidStudent(incoming()) &&
+        isAdmin() &&
+        isValidId(studentId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'firstName', 'surnameInitial', 'orderIndex', 'inWeeklyTracker',
+          'handRaised', 'pickedInRound', 'pickCount', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    // 3. Private student PII (strictly admin-only)
+    match /studentPrivate/{studentId} {
+      allow get: if isAdmin() && isValidId(studentId);
+      allow list: if isAdmin() && request.query.limit != null && request.query.limit <= 100;
+      allow create: if isAdmin() && isValidId(studentId) && isValidStudentPrivate(incoming());
+      allow update: if isValidStudentPrivate(incoming()) &&
+        isAdmin() &&
+        isValidId(studentId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastName', 'teacherNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    // 4. Homework assignments (public read bounded, admin write)
+    match /homework/{homeworkId} {
+      allow get: if isValidId(homeworkId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isAdmin() &&
+        isValidId(homeworkId) &&
+        isValidHomework(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidHomework(incoming()) &&
+        isAdmin() &&
+        isValidId(homeworkId) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'weekKey', 'title', 'subject', 'dueDate', 'description', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(homeworkId);
+    }
+
+    // 5. Homework checks (public read bounded, admin write)
+    match /homeworkChecks/{checkId} {
+      allow get: if isValidId(checkId);
+      allow list: if request.query.limit != null && request.query.limit <= 300;
+      allow create: if isAdmin() &&
+        isValidId(checkId) &&
+        isValidHomeworkCheck(incoming()) &&
+        exists(/databases/$(database)/documents/homework/$(incoming().homeworkId)) &&
+        exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update: if isValidHomeworkCheck(incoming()) &&
+        isAdmin() &&
+        isValidId(checkId) &&
+        incoming().homeworkId == existing().homeworkId &&
+        incoming().studentId == existing().studentId &&
+        incoming().weekKey == existing().weekKey &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(checkId);
+    }
+
+    // 6. Attendance records (public read bounded, admin write)
+    match /attendance/{recordId} {
+      allow get: if isValidId(recordId);
+      allow list: if request.query.limit != null && request.query.limit <= 300;
+      allow create: if isAdmin() &&
+        isValidId(recordId) &&
+        isValidAttendance(incoming()) &&
+        exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update: if isValidAttendance(incoming()) &&
+        isAdmin() &&
+        isValidId(recordId) &&
+        incoming().studentId == existing().studentId &&
+        incoming().weekKey == existing().weekKey &&
+        incoming().dateKey == existing().dateKey &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    // 7. Educational games sidebar (public read bounded, admin write)
+    match /games/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if request.query.limit != null && request.query.limit <= 60;
+      allow create: if isAdmin() &&
+        isValidId(gameId) &&
+        isValidGame(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidGame(incoming()) &&
+        isAdmin() &&
+        isValidId(gameId) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'url', 'category', 'orderIndex', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(gameId);
+    }
+
+    // 8. Weekly lesson plans (public read bounded, admin write)
+    match /lessonPlans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isAdmin() &&
+        isValidId(planId) &&
+        isValidLessonPlan(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidLessonPlan(incoming()) &&
+        isAdmin() &&
+        isValidId(planId) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'weekKey', 'dayIndex', 'timeSlot', 'subject', 'topic',
+          'materials', 'notes', 'resourceUrl', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(planId);
+    }
+
+    // 9. Resources, notes, and announcements (public read bounded, admin write)
+    match /resources/{resourceId} {
+      allow get: if isValidId(resourceId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isAdmin() &&
+        isValidId(resourceId) &&
+        isValidResource(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidResource(incoming()) &&
+        isAdmin() &&
+        isValidId(resourceId) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'kind', 'title', 'content', 'url', 'pinned', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(resourceId);
+    }
+
+    // 10. Admin role marker (strictly locked to existing admins / owner read)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+  }
+}

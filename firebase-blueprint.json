@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "PortalSettings": {
+      "title": "PortalSettings",
+      "description": "General display settings and initialization flag for the teacher portal.",
+      "type": "object",
+      "properties": {
+        "hideSurnames": { "type": "boolean" },
+        "seeded": { "type": "boolean" },
+        "welcomeNote": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["hideSurnames", "seeded", "welcomeNote", "updatedAt", "updatedBy"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Public student roster item with masked surname initial only.",
+      "type": "object",
+      "properties": {
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "surnameInitial": { "type": "string", "maxLength": 4 },
+        "orderIndex": { "type": "number" },
+        "inWeeklyTracker": { "type": "boolean" },
+        "handRaised": { "type": "boolean" },
+        "pickedInRound": { "type": "boolean" },
+        "pickCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "firstName",
+        "surnameInitial",
+        "orderIndex",
+        "inWeeklyTracker",
+        "handRaised",
+        "pickedInRound",
+        "pickCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentPrivate": {
+      "title": "StudentPrivate",
+      "description": "Admin-only private surname and internal teacher note separated from public roster.",
+      "type": "object",
+      "properties": {
+        "lastName": { "type": "string", "maxLength": 60 },
+        "teacherNote": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lastName", "teacherNote", "updatedAt"]
+    },
+    "Homework": {
+      "title": "Homework",
+      "description": "Weekly homework assignment visible to students with Google Calendar export.",
+      "type": "object",
+      "properties": {
+        "weekKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "dueDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "description": { "type": "string", "maxLength": 600 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["weekKey", "title", "subject", "dueDate", "description", "authorId", "createdAt", "updatedAt"]
+    },
+    "HomeworkCheck": {
+      "title": "HomeworkCheck",
+      "description": "Completion status for one student on one homework assignment.",
+      "type": "object",
+      "properties": {
+        "homeworkId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "studentId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "weekKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["done", "missing", "pending", "excused"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["homeworkId", "studentId", "weekKey", "status", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily attendance status for one student on a weekday.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "weekKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "dateKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["present", "absent", "late", "excused"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "weekKey", "dateKey", "status", "updatedAt"]
+    },
+    "Game": {
+      "title": "Game",
+      "description": "Educational game link shown in the left Oyun Alanı sidebar.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "url": { "type": "string", "pattern": "^https?://.+", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 40 },
+        "orderIndex": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "url", "category", "orderIndex", "authorId", "createdAt", "updatedAt"]
+    },
+    "LessonPlan": {
+      "title": "LessonPlan",
+      "description": "Weekly lesson plan entry organized by weekday.",
+      "type": "object",
+      "properties": {
+        "weekKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "dayIndex": { "type": "number" },
+        "timeSlot": { "type": "string", "maxLength": 40 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "materials": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "resourceUrl": { "type": "string", "maxLength": 500 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "weekKey",
+        "dayIndex",
+        "timeSlot",
+        "subject",
+        "topic",
+        "materials",
+        "notes",
+        "resourceUrl",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ResourceItem": {
+      "title": "ResourceItem",
+      "description": "Teacher announcement, note, or external resource link.",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["duyuru", "not", "kaynak"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "content": { "type": "string", "maxLength": 2000 },
+        "url": { "type": "string", "maxLength": 500 },
+        "pinned": { "type": "boolean" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kind", "title", "content", "url", "pinned", "authorId", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Admin UID authorization marker.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/portalMeta/{docId}": {
+      "schema": { "$ref": "#/entities/PortalSettings" },
+      "description": "Portal-wide configuration and display settings."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Public student roster (first names and masked surname initials)."
+    },
+    "/studentPrivate/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentPrivate" },
+      "description": "Admin-only private surname and internal note per student."
+    },
+    "/homework/{homeworkId}": {
+      "schema": { "$ref": "#/entities/Homework" },
+      "description": "Weekly homework assignments."
+    },
+    "/homeworkChecks/{checkId}": {
+      "schema": { "$ref": "#/entities/HomeworkCheck" },
+      "description": "Student homework completion matrix entries."
+    },
+    "/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily student attendance entries."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/Game" },
+      "description": "Educational games sidebar links."
+    },
+    "/lessonPlans/{planId}": {
+      "schema": { "$ref": "#/entities/LessonPlan" },
+      "description": "Weekly lesson plans by day."
+    },
+    "/resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/ResourceItem" },
+      "description": "Announcements, study notes, and shared resources."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized admin accounts."
+    }
+  }
+}
